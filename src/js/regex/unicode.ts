@@ -1,6 +1,4 @@
-define(function() {
-
-var UNICODE = {
+const unicode = {
   /**
    * Western punctuation (西文標點符號)
    */
@@ -184,5 +182,10 @@ var UNICODE = {
   }
 }
 
-return UNICODE
+export const UNICODE = Object.assign(unicode, {
+  cjk: unicode.hanzi,
+  greek: unicode.ellinika,
+  cyrillic: unicode.kirillica,
+  hangul: unicode.eonmun,
+  zhuyin: { ...unicode.zhuyin, ruyun: unicode.zhuyin.checked }
 })

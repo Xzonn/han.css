@@ -1,30 +1,27 @@
-define([
-  '../core',
-  '../method',
-  '../find'
-], function( Han, $ ) {
+import type { HanFactory } from '../core.js'
+import { $ } from '../method.js'
+import { matches } from '../../lib/fibre.js/index.js'
+import { TYPESET } from '../regex/typeset.js'
 
 var HANGABLE_CLASS = 'bd-hangable'
 var HANGABLE_AVOID = 'h-char.bd-hangable'
 var HANGABLE_CS_HTML = '<h-cs hidden class="jinze-outer hangable-outer"> </h-cs>'
-
-var matches = Han.find.matches
 
 function detectSpaceFont() {
   var div = $.create( 'div' )
   var ret
 
   div.innerHTML = '<span>a b</span><span style="font-family: \'Han Space\'">a b</span>'
-  body.appendChild( div )
-  ret = div.firstChild.offsetWidth !== div.lastChild.offsetWidth
+  document.body.appendChild( div )
+  ret = (div.firstChild as HTMLElement).offsetWidth !== (div.lastChild as HTMLElement).offsetWidth
   $.remove( div )
   return ret
 }
 
-function insertHangableCS( $jinze ) {
+function insertHangableCS( $jinze: Element ) {
   var $cs = $jinze.nextSibling
 
-  if ( $cs && matches( $cs, 'h-cs.jinze-outer' )) {
+  if ( $cs instanceof Element && matches( $cs, 'h-cs.jinze-outer' )) {
     $cs.classList.add( 'hangable-outer' )
   } else {
     $jinze.insertAdjacentHTML(
@@ -34,14 +31,12 @@ function insertHangableCS( $jinze ) {
   }
 }
 
-Han.support['han-space'] = detectSpaceFont()
+export function installHanging(Han: HanFactory) {
+  Han.support['han-space'] = detectSpaceFont()
+  Han.detectSpaceFont = detectSpaceFont
+  Han.isSpaceFontLoaded = detectSpaceFont()
 
-$.extend( Han, {
-  detectSpaceFont:   detectSpaceFont,
-  isSpaceFontLoaded: detectSpaceFont(),
-
-  renderHanging: function( context ) {
-    var context = context || document
+  Han.renderHanging = function( context = document ) {
     var finder  = Han.find( context )
 
     finder
@@ -77,44 +72,33 @@ $.extend( Han, {
 
             return matches( $elmt, 'h-inner, h-inner *' )
               ? biaodian
-              : $new.firstChild
+              : $new.firstChild!
           })()
       }
     )
     return finder
   }
-})
 
-$.extend( Han.fn, {
-  renderHanging: function() {
-    var classList = this.condition.classList
-    Han.isSpaceFontLoaded = detectSpaceFont()
+  $.extend(Han.fn, {
+    renderHanging() {
+      const classes = this.condition.classList
+      Han.isSpaceFontLoaded = detectSpaceFont()
 
-    if (
-      Han.isSpaceFontLoaded &&
-      classList.contains( 'no-han-space' )
-    ) {
-      classList.remove( 'no-han-space' )
-      classList.add( 'han-space' )
+      if (Han.isSpaceFontLoaded && classes.contains('no-han-space')) {
+        classes.remove('no-han-space')
+        classes.add('han-space')
+      }
+
+      Han.renderHanging(this.context)
+      return this
+    },
+
+    revertHanging() {
+      $.qsa('h-char.bd-hangable, h-cs.hangable-outer', this.context).forEach((element) => {
+        element.classList.remove('bd-hangable', 'hangable-outer')
+      })
+      return this
     }
-
-    Han.renderHanging( this.context )
-    return this
-  },
-
-  revertHanging: function() {
-    $.qsa(
-      'h-char.bd-hangable, h-cs.hangable-outer',
-      this.context
-    ).forEach(function( $elmt ) {
-      var classList = $elmt.classList
-      classList.remove( 'bd-hangable' )
-      classList.remove( 'hangable-outer' )
-    })
-    return this
-  }
-})
-
-return Han
-})
+  })
+}
 

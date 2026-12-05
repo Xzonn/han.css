@@ -90,16 +90,15 @@ han.jsはDOM環境でのみ動作します。必要な場合は、サーバに[j
 
 ## 開発について
 
-- Node.js
-- LiveScript 1.4.0（`sudo npm install -g livescript`）
+- Node.js 20 以降
 
 以下はプログラムの開発に有用なコマンドの一覧です。
 
-- 開発パッケージをインストール：`sudo npm install`
-- 開発環境の起動：`npm start`か`gulp dev`（ローカルサーバの実行と自動コンパイルを含む）
-- コンパイルしたファイルを公開：`gulp build`
-- `han.js`のAPIをテストする：`gulp test`（PhantomJS）
-- モジュールを更新する：`sudo npm update && gulp dep`
+- `npm install` で開発パッケージをインストールします。
+- `npm start` でローカルサーバを起動し、変更時に自動で再ビルドします。
+- `npm run build` で配布用ファイルをビルドします。
+- `han.js`の API をテストするには、`npx playwright install chromium` を実行してから `npm test` を実行します。
+- `npm update && npx gulp dep` でモジュールを更新し、Normalize.css を取り込みます。
 
 * * *
 漢字標準格式 v3.3.0  

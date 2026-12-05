@@ -1,20 +1,15 @@
-define([
-  '../var/body',
-  '../method',
-  './core'
-], function( body, $, Locale ) {
+import { $ } from '../method.js'
 
-function writeOnCanvas( text, font ) {
+export function writeOnCanvas( text: string, font: string ) {
   var canvas = $.create( 'canvas' )
-  var context
 
-  canvas.width = '50'
-  canvas.height = '20'
+  canvas.width = 50
+  canvas.height = 20
   canvas.style.display = 'none'
 
-  body.appendChild( canvas )
+  document.body.appendChild( canvas )
 
-  context = canvas.getContext( '2d' )
+  const context = canvas.getContext( '2d' )!
   context.textBaseline = 'top'
   context.font = '15px ' + font + ', sans-serif'
   context.fillStyle = 'black'
@@ -25,13 +20,13 @@ function writeOnCanvas( text, font ) {
     node: canvas,
     context: context,
     remove: function() {
-      $.remove( canvas, body )
+      $.remove( canvas )
     }
   }
 }
 
-function compareCanvases( treat, control ) {
-  var ret
+export function compareCanvases( treat: ReturnType<typeof writeOnCanvas>, control: ReturnType<typeof writeOnCanvas> ) {
+  var ret: boolean | undefined
   var a = treat.context
   var b = control.context
 
@@ -57,29 +52,13 @@ function compareCanvases( treat, control ) {
     // Remove and clean from memory
     treat.remove()
     control.remove()
-    treat = null
-    control = null
-
-    return ret
+    return ret === true
   } catch (e) {}
   return false
 }
 
-function detectFont( treat, control, text ) {
-  var treat = treat
-  var control = control || 'sans-serif'
-  var text = text || '辭Q'
-  var ret
-
-  control = writeOnCanvas( text, control )
-  treat = writeOnCanvas( text, treat )
-
-  return !compareCanvases( treat, control )
+export function detectFont( treat: string, control = 'sans-serif', text = '辭Q' ) {
+  const controlCanvas = writeOnCanvas(text, control)
+  const testCanvas = writeOnCanvas(text, treat)
+  return !compareCanvases(testCanvas, controlCanvas)
 }
-
-Locale.writeOnCanvas = writeOnCanvas
-Locale.compareCanvases = compareCanvases
-Locale.detectFont = detectFont
-
-return Locale
-})

@@ -72,16 +72,15 @@ Web字體，
 
 ## 開發需求與指令
 
-- Node.js
-- LiveScript 1.4.0（`sudo npm install -g livescript`）
+- Node.js 20 或更新版本
 
 下列清單展示了部分常用的開發指令，
 
-- 安裝需要的開發模組：`sudo npm install`
-- 啓動開發環境：`npm start`或`gulp dev`（包含本機運行及自動編譯）
-- 編譯發布文件：`gulp build`
-- 測試`han.js`API：`gulp test`（PhantomJS）
-- 更新依賴模組：`sudo npm update && gulp dep`
+- 執行 `npm install` 安裝開發模組。
+- 執行 `npm start` 啓動開發伺服器並自動重新編譯。
+- 執行 `npm run build` 編譯發布文件。
+- 執行 `npx playwright install chromium` 安裝測試瀏覽器，再執行 `npm test`。
+- 執行 `npm update && npx gulp dep` 更新依賴模組並匯入 Normalize.css。
 
 * * *
 「漢字標準格式」版本：v3.3.0  

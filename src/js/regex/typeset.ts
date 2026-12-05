@@ -1,8 +1,6 @@
-define([
-  './unicode'
-], function( UNICODE ) {
+import { UNICODE } from './unicode.js'
 
-var TYPESET = (function() {
+const typeset = (function() {
   var rWhite = '[\\x20\\t\\r\\n\\f]'
   // Whitespace characters
   // http://www.w3.org/TR/css3-selectors/#whitespace
@@ -180,5 +178,18 @@ var TYPESET = (function() {
   }
 })()
 
-return TYPESET
-})
+export const TYPESET = {
+  ...typeset,
+  char: {
+    ...typeset.char,
+    cjk: typeset.char.hanzi,
+    greek: typeset.char.ellinika,
+    cyrillic: typeset.char.kirillica,
+    hangul: typeset.char.eonmun
+  },
+  group: {
+    ...typeset.group,
+    hangul: typeset.group.eonmun,
+    cjk: typeset.group.hanzi
+  }
+}

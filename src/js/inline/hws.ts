@@ -1,22 +1,15 @@
-define([
-  '../core',
-  '../method',
-  '../regex'
-], function( Han, $ ) {
+import type { HanFactory } from '../core.js'
+import { $ } from '../method.js'
+import type { Portion } from '../../lib/fibre.js/index.js'
 
 var hws = '<<hws>>'
 
-var $hws = $.create( 'h-hws' )
-$hws.setAttribute( 'hidden', '' )
-$hws.innerHTML = ' '
-
-function sharingSameParent( $a, $b ) {
+function sharingSameParent( $a: Node, $b: Node | null ) {
   return $a && $b && $a.parentNode === $b.parentNode
 }
 
-function properlyPlaceHWSBehind( $node, text ) {
-  var $elmt = $node
-  var text  = text || ''
+function properlyPlaceHWSBehind( $node: Text, text: string ) {
+  var $elmt: Node = $node
 
   if (
     $.isElmt( $node.nextSibling ) ||
@@ -28,16 +21,16 @@ function properlyPlaceHWSBehind( $node, text ) {
     // node would definitely have a next sibling, since
     // it is of the first portion and not `isEnd`.
     while ( !$elmt.nextSibling ) {
-      $elmt = $elmt.parentNode
+      $elmt = $elmt.parentNode!
     }
     if ( $node !== $elmt ) {
-      $elmt.insertAdjacentHTML( 'afterEnd', '<h-hws hidden> </h-hws>' )
+      ($elmt as Element).insertAdjacentHTML( 'afterend', '<h-hws hidden> </h-hws>' )
     }
   }
   return text
 }
 
-function firstStepLabel( portion, mat ) {
+function firstStepLabel( portion: Portion, mat: RegExpExecArray ) {
   return portion.isEnd && portion.index === 0
     ? mat[1] + hws + mat[2]
     : portion.index === 0
@@ -45,23 +38,17 @@ function firstStepLabel( portion, mat ) {
     : portion.text
 }
 
-function real$hwsElmt( portion ) {
-  return portion.index === 0
-    ? $.clone( $hws )
-    : ''
-}
+var last$hwsIdx: number | undefined
 
-var last$hwsIdx
-
-function apostrophe( portion ) {
-  var $elmt = portion.node.parentNode
+function apostrophe( portion: Portion ) {
+  var $elmt = portion.node.parentElement
 
   if ( portion.index === 0 ) {
     last$hwsIdx = portion.endIndexInNode-2
   }
 
   if (
-    $elmt.nodeName.toLowerCase() === 'h-hws' && (
+    $elmt?.nodeName.toLowerCase() === 'h-hws' && (
     portion.index === 1 || portion.indexInMatch === last$hwsIdx
   )) {
     $elmt.classList.add( 'quote-inner' )
@@ -69,25 +56,28 @@ function apostrophe( portion ) {
   return portion.text
 }
 
-function curveQuote( portion ) {
-  var $elmt = portion.node.parentNode
+function curveQuote( portion: Portion ) {
+  var $elmt = portion.node.parentElement
 
-  if ( $elmt.nodeName.toLowerCase() === 'h-hws' ) {
+  if ( $elmt?.nodeName.toLowerCase() === 'h-hws' ) {
     $elmt.classList.add( 'quote-outer' )
   }
   return portion.text
 }
 
-$.extend( Han, {
-  renderHWS: function( context, strict ) {
+export function installHws(Han: HanFactory) {
+  const hwsElement = $.create('h-hws')
+  hwsElement.setAttribute('hidden', '')
+  hwsElement.textContent = ' '
+
+  Han.renderHWS = function(context = document, strict = false) {
     // Elements to be filtered according to the
     // HWS rendering mode.
     var AVOID = strict
     ? 'textarea, code, kbd, samp, pre'
     : 'textarea'
 
-    var mode = strict ? 'strict' : 'base'
-    var context = context || document
+    const mode = strict ? 'strict' : 'base'
     var finder = Han.find( context )
 
     finder
@@ -100,7 +90,7 @@ $.extend( Han, {
     .replace( Han.TYPESET.hws[ mode ][1], firstStepLabel )
 
     // Convert text nodes `<hws/>` into real element nodes:
-    .replace( new RegExp( '(' + hws + ')+', 'g' ), real$hwsElmt )
+    .replace( new RegExp( '(' + hws + ')+', 'g' ), (portion) => portion.index === 0 ? $.clone(hwsElement) : '' )
 
     // Deal with:
     // - '<hws/>字<hws/>' => '字'
@@ -117,23 +107,17 @@ $.extend( Han, {
     // Return the finder instance for future usage
     return finder
   }
-})
 
-$.extend( Han.fn, {
-  renderHWS: function( strict ) {
-    Han.renderHWS( this.context, strict )
-    return this
-  },
+  $.extend(Han.fn, {
+    renderHWS(strict?: boolean) {
+      Han.renderHWS(this.context, strict)
+      return this
+    },
 
-  revertHWS: function() {
-    $.tag( 'h-hws', this.context )
-    .forEach(function( hws ) {
-      $.remove( hws )
-    })
-    this.HWS = []
-    return this
-  }
-})
-
-return Han
-})
+    revertHWS() {
+      $.qsa('h-hws', this.context).forEach((space) => $.remove(space))
+      this.HWS = []
+      return this
+    }
+  })
+}

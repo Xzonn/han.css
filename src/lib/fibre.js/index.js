@@ -3,20 +3,12 @@
  * Based on findAndReplaceDOMText
  */
 
-void function( Finder ) {
-
-'use strict'
-
-var Finder = Finder || require( './finder.umd' )
-
+var Finder = createFinder()
 var VERSION = '0.2.1'
 var NON_INLINE_PROSE = Finder.NON_INLINE_PROSE
 var AVOID_NON_PROSE = Finder.PRESETS.prose.filterElements
 
-var global = window || {}
-var document = global.document || undefined
-
-function matches( node, selector, bypassNodeType39 ) {
+export function matches( node, selector, bypassNodeType39 ) {
   var Efn = Element.prototype
   var matches = Efn.matches || Efn.mozMatchesSelector || Efn.msMatchesSelector || Efn.webkitMatchesSelector
   
@@ -28,9 +20,7 @@ function matches( node, selector, bypassNodeType39 ) {
   return false
 }
 
-if ( typeof document === 'undefined' )  throw new Error( 'Fibre requires a DOM-supported environment.' )
-
-var Fibre = function( context, preset ) {
+export function Fibre( context, preset ) {
   return new Fibre.fn.init( context, preset )
 }
 
@@ -190,18 +180,6 @@ Fibre.fn.filterOut = Fibre.fn.avoid
 // Make sure init() inherit from Fibre()
 Fibre.fn.init.prototype = Fibre.fn
 
-// EXPOSE
-if ( typeof define === 'function' && define.amd ) {
-  define(function() {  return Fibre  })
-} else if ( typeof module === 'object' && typeof module.exports === 'object' ) {
-  module.exports = Fibre 
-} else {
-  global.Fibre = Fibre
-}
-// EXPOSE
-
-}(
-
 /**
  * findAndReplaceDOMText v 0.4.3
  * @author James Padolsey http://james.padolsey.com
@@ -211,11 +189,10 @@ if ( typeof define === 'function' && define.amd ) {
  * and replaces each match (or node-separated portions of the match)
  * in the specified element.
  */
- (function() {
+function createFinder() {
 
   var PORTION_MODE_RETAIN = 'retain'
   var PORTION_MODE_FIRST = 'first'
-  var doc = document
   var toString = {}.toString
   var hasOwn = {}.hasOwnProperty
   function isArray(a) {
@@ -295,6 +272,7 @@ if ( typeof define === 'function' && define.amd ) {
 
   exposed.NON_PROSE_ELEMENTS = {
     br:1, hr:1,
+    pre:1, code:1,
     // Media / Source elements:
     script:1, style:1, img:1, video:1, audio:1, canvas:1, svg:1, map:1, object:1,
     // Input elements
@@ -309,7 +287,7 @@ if ( typeof define === 'function' && define.amd ) {
     address:1, article:1, aside:1, blockquote:1, dd:1, div:1,
     dl:1, fieldset:1, figcaption:1, figure:1, footer:1, form:1, h1:1, h2:1, h3:1,
     h4:1, h5:1, h6:1, header:1, hgroup:1, hr:1, main:1, nav:1, noscript:1, ol:1,
-    output:1, p:1, pre:1, section:1, ul:1,
+    output:1, p:1, pre:1, code:1, section:1, ul:1,
     // Other misc. elements that are not part of continuous inline prose:
     br:1, li: 1, summary: 1, dt:1, details:1, rp:1, rt:1, rtc:1,
     // Media / Source elements:
@@ -329,6 +307,7 @@ if ( typeof define === 'function' && define.amd ) {
       forceContext: exposed.NON_INLINE_PROSE,
       filterElements: function(el) {
         return !hasOwn.call(exposed.NON_PROSE_ELEMENTS, el.nodeName.toLowerCase())
+          && (el.className || '').indexOf('MathJax') === -1
       }
     }
   }
@@ -639,7 +618,7 @@ if ( typeof define === 'function' && define.amd ) {
       var wrapper = this.options.wrap
       if (wrapper && wrapper.nodeType) {
         // Wrapper has been provided as a stencil-node for us to clone:
-        var clone = doc.createElement('div')
+        var clone = document.createElement('div')
         clone.innerHTML = wrapper.outerHTML || new XMLSerializer().serializeToString(wrapper)
         wrapper = clone.firstChild
       }
@@ -649,11 +628,11 @@ if ( typeof define === 'function' && define.amd ) {
         if (replacement && replacement.nodeType) {
           return replacement
         }
-        return doc.createTextNode(String(replacement))
+        return document.createTextNode(String(replacement))
       }
 
-      var el = typeof wrapper == 'string' ? doc.createElement(wrapper) : wrapper
-      replacement = doc.createTextNode(
+      var el = typeof wrapper == 'string' ? document.createElement(wrapper) : wrapper
+      replacement = document.createTextNode(
         this.prepareReplacementString(
           replacement, portion, match, matchIndex
         )
@@ -681,7 +660,7 @@ if ( typeof define === 'function' && define.amd ) {
         var node = matchStartNode
         if (startPortion.indexInNode > 0) {
           // Add `before` text node (before the match)
-          preceedingTextNode = doc.createTextNode(node.data.substring(0, startPortion.indexInNode))
+          preceedingTextNode = document.createTextNode(node.data.substring(0, startPortion.indexInNode))
           node.parentNode.insertBefore(preceedingTextNode, node)
         }
 
@@ -693,7 +672,7 @@ if ( typeof define === 'function' && define.amd ) {
         node.parentNode.insertBefore(newNode, node)
         if (endPortion.endIndexInNode < node.length) { // ?????
           // Add `after` text node (after the match)
-          followingTextNode = doc.createTextNode(node.data.substring(endPortion.endIndexInNode))
+          followingTextNode = document.createTextNode(node.data.substring(endPortion.endIndexInNode))
           node.parentNode.insertBefore(followingTextNode, node)
         }
 
@@ -712,10 +691,10 @@ if ( typeof define === 'function' && define.amd ) {
         // Replace matchStartNode -> [innerMatchNodes...] -> matchEndNode (in that order)
 
 
-        preceedingTextNode = doc.createTextNode(
+        preceedingTextNode = document.createTextNode(
           matchStartNode.data.substring(0, startPortion.indexInNode)
         )
-        followingTextNode = doc.createTextNode(
+        followingTextNode = document.createTextNode(
           matchEndNode.data.substring(endPortion.endIndexInNode)
         )
         var firstNode = this.getPortionReplacementNode(
@@ -760,6 +739,4 @@ if ( typeof define === 'function' && define.amd ) {
 
   }
   return exposed
-}())
-
-);
+}

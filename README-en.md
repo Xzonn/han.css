@@ -86,16 +86,15 @@ Han.js runs in DOM environments only. Introduce modules such as [jsdom] for serv
 
 ## Requirements and developing commands
 
-- Node.js
-- LiveScript 1.4.0 (`sudo npm install -g livescript`)
+- Node.js 20 or later
 
 Below goes the list with some useful developing commands:
 
-- Install dev-dependencies: `sudo npm install`
-- Start the dev-environment: `npm start` or `gulp dev` (including local server running and auto compiling)
-- Compile the distribution files: `gulp build`
-- Test `han.js`‘s API: `gulp test` (PhantomJS)
-- Update dependencies: `sudo npm update && gulp dep`
+- Run `npm install` to install development dependencies.
+- Run `npm start` to serve the demos and rebuild on changes.
+- Run `npm run build` to compile the distribution files.
+- Run `npx playwright install chromium` to install the test browser, then run `npm test`.
+- Run `npm update && npx gulp dep` to update dependencies and copy Normalize.css into the stylesheet sources.
 
 * * *
 Han.css v3.3.0  

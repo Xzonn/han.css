@@ -1,38 +1,33 @@
-define([
-  '../method',
-  '../var/root',
-  '../var/body',
-  './core',
-  './detect-font'
-], function( $, root, body, Locale ) {
+import { $ } from '../method.js'
+import { detectFont } from './detect-font.js'
 
-Locale.support = (function() {
+export function detectSupport() {
 
   var PREFIX = 'Webkit Moz ms'.split(' ')
+  const { body, documentElement: root } = document
 
   // Create an element for feature detecting
   // (in `testCSSProp`)
   var elem = $.create( 'h-test' )
 
-  function testCSSProp( prop ) {
+  function testCSSProp( prop: string ) {
     var ucProp = prop.charAt(0).toUpperCase() + prop.slice(1)
     var allProp = ( prop + ' ' + PREFIX.join( ucProp + ' ' ) + ucProp ).split(' ')
     var ret
 
     allProp.forEach(function( prop ) {
-      if ( typeof elem.style[ prop ] === 'string' ) {
+      if ( typeof elem.style[prop as keyof CSSStyleDeclaration] === 'string' ) {
         ret = true
       }
     })
     return ret || false
   }
 
-  function injectElementWithStyle( rule, callback ) {
+  function injectElementWithStyle( rule: string, callback: (node: HTMLElement, rule: string) => void ) {
     var fakeBody = body || $.create( 'body' )
     var div = $.create( 'div' )
     var container = body ? div : fakeBody
-    var callback = typeof callback === 'function' ? callback : function() {}
-    var style, ret, docOverflow
+    var style, docOverflow = root.style.overflow
 
     style = [ '<style>', rule, '</style>' ].join('')
 
@@ -49,24 +44,20 @@ Locale.support = (function() {
     }
 
     // Callback
-    ret = callback( container, rule )
+    callback( container, rule )
 
     // Remove the injected scope
     $.remove( container )
     if ( !body ) {
       root.style.overflow = docOverflow
     }
-    return !!ret
   }
 
-  function getStyle( elem, prop ) {
+  function getStyle( elem: Element, prop: string ) {
     var ret
 
     if ( window.getComputedStyle ) {
-      ret = document.defaultView.getComputedStyle( elem, null ).getPropertyValue( prop )
-    } else if ( elem.currentStyle ) {
-      // for IE
-      ret = elem.currentStyle[ prop ]
+      ret = window.getComputedStyle( elem, null ).getPropertyValue( prop )
     }
     return ret
   }
@@ -80,12 +71,10 @@ Locale.support = (function() {
       injectElementWithStyle(
         '@font-face { font-family: font; src: url("//"); }',
         function( node, rule ) {
-          var style = $.qsa( 'style', node )[0]
-          var sheet = style.sheet || style.styleSheet
+          var style = node.querySelector( 'style' )!
+          var sheet = style.sheet
           var cssText = sheet ?
-            ( sheet.cssRules && sheet.cssRules[0] ?
-              sheet.cssRules[0].cssText : sheet.cssText || ''
-            ) : ''
+            sheet.cssRules[0]?.cssText || '' : ''
 
           ret = /src/i.test( cssText ) &&
             cssText.indexOf( rule.split(' ')[0] ) === 0
@@ -115,10 +104,6 @@ Locale.support = (function() {
 
       // Remove and clean from memory
       root.removeChild( ruby )
-      ruby = null
-      rt = null
-      rp = null
-
       return ret
     })(),
 
@@ -126,17 +111,17 @@ Locale.support = (function() {
       var div = $.create( 'div' )
 
       div.innerHTML = '<h-test-a style="display: ruby;"></h-test-a><h-test-b style="display: ruby-text-container;"></h-test-b>'
-      return div.querySelector( 'h-test-a' ).style.display === 'ruby' && div.querySelector( 'h-test-b' ).style.display === 'ruby-text-container'
+      return div.querySelector<HTMLElement>( 'h-test-a' )!.style.display === 'ruby' &&
+        div.querySelector<HTMLElement>( 'h-test-b' )!.style.display === 'ruby-text-container'
     })(),
 
     'ruby-interchar': (function() {
       var IC = 'inter-character'
       var div = $.create( 'div' )
-      var css
-
       div.innerHTML = '<h-test style="-moz-ruby-position:' + IC + ';-ms-ruby-position:' + IC + ';-webkit-ruby-position:' + IC + ';ruby-position:' + IC + ';"></h-test>'
-      css = div.querySelector( 'h-test' ).style
-      return css.rubyPosition === IC || css.WebkitRubyPosition === IC || css.MozRubyPosition === IC || css.msRubyPosition === IC
+      const css = div.querySelector<HTMLElement>( 'h-test' )!.style
+      return ['rubyPosition', 'WebkitRubyPosition', 'MozRubyPosition', 'msRubyPosition']
+        .some((property) => css[property as keyof CSSStyleDeclaration] === IC)
     })(),
 
     textemphasis: testCSSProp( 'textEmphasis' ),
@@ -150,7 +135,7 @@ Locale.support = (function() {
       injectElementWithStyle(
         '@font-face{font-family:test-for-unicode-range;src:local(Arial),local("Droid Sans")}@font-face{font-family:test-for-unicode-range;src:local("Times New Roman"),local(Times),local("Droid Serif");unicode-range:U+270C}',
         function() {
-          ret = !Locale.detectFont(
+          ret = !detectFont(
             'test-for-unicode-range', // treatment group
             'Arial, "Droid Sans"',    // control group
             'Q'                       // ASCII characters only
@@ -162,7 +147,4 @@ Locale.support = (function() {
 
     writingmode: testCSSProp( 'writingMode' )
   }
-})()
-
-return Locale
-})
+}

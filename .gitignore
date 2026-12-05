@@ -2,3 +2,6 @@
 .sass-cache
 node_modules
 TODO
+/dist/han.mjs
+/dist/types/
+*.tgz

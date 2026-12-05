@@ -1,12 +1,10 @@
-define([
-  './core',
-  './method',
-  './regex/unicode',
-  './regex/typeset',
-  './fibre'
-], function( Han, $, UNICODE, TYPESET, Fibre ) {
+import type { HanFactory, HanInstance } from './core.js'
+import { $ } from './method.js'
+import { UNICODE } from './regex/unicode.js'
+import { TYPESET } from './regex/typeset.js'
+import { Fibre, type CharacterOptions, type GroupOptions, type Portion, type Replacement } from '../lib/fibre.js/index.js'
 
-var isNodeNormalizeNormal = (function() {
+function isNodeNormalizeNormal() {
     //// Disabled `Node.normalize()` for temp due to
     //// issue below in IE11.
     //// See: http://stackoverflow.com/questions/22337498/why-does-ie11-handle-node-normalize-incorrectly-for-the-minus-symbol
@@ -16,10 +14,10 @@ var isNodeNormalizeNormal = (function() {
     div.appendChild($.create( '', '2' ))
     div.normalize()
 
-    return div.firstChild.length !== 2
-})()
+    return (div.firstChild as Text).length !== 2
+}
 
-function getFuncOrElmt( obj ) {
+function getFuncOrElmt( obj: boolean | Element | Replacement | undefined ) {
   return (
     typeof obj === 'function' ||
     obj instanceof Element
@@ -28,7 +26,7 @@ function getFuncOrElmt( obj ) {
     : undefined
 }
 
-function createBDGroup( portion ) {
+function createBDGroup( portion: Portion ) {
   var clazz = portion.index === 0 && portion.isEnd
     ? 'biaodian cjk'
     : 'biaodian cjk portion ' + (
@@ -44,7 +42,7 @@ function createBDGroup( portion ) {
     return $elmt
 }
 
-function createBDChar( char ) {
+function createBDChar( char: string ) {
   var div     = $.create( 'div' )
   var unicode = char.charCodeAt( 0 ).toString( 16 )
 
@@ -53,10 +51,10 @@ function createBDChar( char ) {
     '" class="biaodian cjk ' + getBDType( char ) +
     '">' + char + '</h-char>'
   )
-  return div.firstChild
+  return div.firstElementChild as HTMLElement
 }
 
-function getBDType( char ) {
+function getBDType( char: string ) {
   return char.match( TYPESET.char.biaodian.open )
     ? 'bd-open'
     : char.match( TYPESET.char.biaodian.close )
@@ -75,15 +73,8 @@ function getBDType( char ) {
 }
 
 $.extend( Fibre.fn, {
-  normalize: function() {
-    if ( isNodeNormalizeNormal ) {
-      this.context.normalize()
-    }
-    return this
-  },
-
   // Force punctuation & biaodian typesetting rules to be applied.
-  jinzify: function( selector ) {
+  jinzify: function( selector?: string ) {
     return (
     this
     .filter( selector || null )
@@ -127,7 +118,7 @@ $.extend( Fibre.fn, {
     )
   },
 
-  groupify: function( option ) {
+  groupify: function( options?: GroupOptions ) {
     var option = $.extend({
       biaodian: false,
     //punct: false,
@@ -135,7 +126,7 @@ $.extend( Fibre.fn, {
       kana: false,
       eonmun: false,
       western: false  // Includes Latin, Greek and Cyrillic
-    }, option || {})
+    }, options || {})
 
     this.avoid( 'h-word, h-char-group' )
 
@@ -172,7 +163,7 @@ $.extend( Fibre.fn, {
     return this
   },
 
-  charify: function( option ) {
+  charify: function( options?: CharacterOptions ) {
     var option = $.extend({
       avoid: true,
       biaodian: false,
@@ -183,7 +174,7 @@ $.extend( Fibre.fn, {
       kirillica: false,
       kana: false,
       eonmun: false
-    }, option || {})
+    }, options || {})
 
     if ( option.avoid ) {
       this.avoid( 'h-char' )
@@ -264,33 +255,34 @@ $.extend( Fibre.fn, {
   }
 })
 
-$.extend( Han, {
-  isNodeNormalizeNormal: isNodeNormalizeNormal,
-  find: Fibre,
-  createBDGroup: createBDGroup,
-  createBDChar: createBDChar
-})
-
-$.matches = Han.find.matches
-
-void [
+export const finderMethods = [
   'setMode',
   'wrap', 'replace', 'revert',
   'addBoundary', 'removeBoundary',
   'avoid', 'endAvoid',
   'filter', 'endFilter',
   'jinzify', 'groupify', 'charify'
-].forEach(function( method ) {
-  Han.fn[ method ] = function() {
-    if ( !this.finder ) {
-      // Share the same selector
-      this.finder = Han.find( this.context )
-    }
+] as const
 
-    this.finder[ method ]( arguments[ 0 ], arguments[ 1 ] )
+export function installFind(Han: HanFactory) {
+  const canNormalize = isNodeNormalizeNormal()
+  Han.isNodeNormalizeNormal = canNormalize
+  Han.find = Fibre
+  Han.createBDGroup = createBDGroup
+  Han.createBDChar = createBDChar
+
+  Fibre.fn.normalize = function() {
+    if (canNormalize) this.context.normalize()
     return this
   }
-})
 
-return Han
-})
+  for (const method of finderMethods) {
+    Object.assign(Han.fn, {
+      [method](this: HanInstance, ...args: unknown[]) {
+        this.finder ??= Han.find(this.context)
+        Reflect.apply(this.finder[method], this.finder, args)
+        return this
+      }
+    })
+  }
+}

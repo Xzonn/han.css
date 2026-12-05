@@ -1,26 +1,20 @@
-define([
-  './core',
-  '../method',
-  '../regex/typeset'
-], function( Locale, $, TYPESET ) {
-
-var SUPPORT_IC = Locale.support[ 'ruby-interchar' ]
+import { $ } from '../method.js'
+import { TYPESET } from '../regex/typeset.js'
 
 // 1. Simple ruby polyfill;
 // 2. Inter-character polyfill for Zhuyin
-function renderSimpleRuby( $ruby ) {
+function renderSimpleRuby( $ruby: Element ) {
   var frag = $.create( '!' )
   var clazz = $ruby.classList
-  var $rb, $ru
 
   frag.appendChild( $.clone( $ruby ))
 
   $
-  .tag( 'rt', frag.firstChild )
+  .tag( 'rt', frag.firstElementChild! )
   .forEach(function( $rt ) {
     var $rb = $.create( '!' )
     var airb = []
-    var irb
+    var irb: Node | null = null
 
     // Consider the previous nodes the implied
     // ruby base
@@ -33,28 +27,28 @@ function renderSimpleRuby( $ruby ) {
     } while ( !irb.nodeName.match( /((?:h\-)?r[ubt])/i ))
 
     // Create a real `<h-ru>` to append.
-    $ru = clazz.contains( 'zhuyin' ) ? createZhuyinRu( $rb, $rt ) : createNormalRu( $rb, $rt )
+    const $ru = clazz.contains( 'zhuyin' ) ? createZhuyinRu( $rb, $rt ) : createNormalRu( $rb, $rt )
 
     // Replace the ruby text with the new `<h-ru>`,
     // and remove the original implied ruby base(s)
     try {
-      $rt.parentNode.replaceChild( $ru, $rt )
+      $rt.parentNode!.replaceChild( $ru, $rt )
       airb.map( $.remove )
     } catch ( e ) {}
   })
   return createCustomRuby( frag )
 }
 
-function renderInterCharRuby( $ruby ) {
+function renderInterCharRuby( $ruby: Element ) {
   var frag = $.create( '!' )
   frag.appendChild( $.clone( $ruby ))
 
   $
-  .tag( 'rt', frag.firstChild )
+  .tag( 'rt', frag.firstElementChild! )
   .forEach(function( $rt ) {
     var $rb = $.create( '!' )
     var airb = []
-    var irb, $zhuyin
+    var irb: Node | null = null
 
     // Consider the previous nodes the implied
     // ruby base
@@ -66,33 +60,32 @@ function renderInterCharRuby( $ruby ) {
       airb.push( irb )
     } while ( !irb.nodeName.match( /((?:h\-)?r[ubt])/i ))
 
-    $zhuyin = $.create( 'rt' )
+    const $zhuyin = $.create( 'rt' )
     $zhuyin.innerHTML = getZhuyinHTML( $rt )
-    $rt.parentNode.replaceChild( $zhuyin, $rt )
+    $rt.parentNode!.replaceChild( $zhuyin, $rt )
   })
-  return frag.firstChild
+  return frag.firstElementChild!
 }
 
 // 3. Complex ruby polyfill
 // - Double-lined annotation;
 // - Right-angled annotation.
-function renderComplexRuby( $ruby ) {
+function renderComplexRuby( $ruby: Element ) {
   var frag = $.create( '!' )
   var clazz = $ruby.classList
-  var $cloned, $rb, $ru, maxspan
 
   frag.appendChild( $.clone( $ruby ))
-  $cloned = frag.firstChild
-
-  $rb = $ru = $.tag( 'rb', $cloned )
-  maxspan = $rb.length
+  const $cloned = frag.firstElementChild!
+  const $rb = $.tag( 'rb', $cloned )
+  let $ru: Array<Element | undefined> = $rb
+  const maxspan = $rb.length
 
   // First of all, deal with Zhuyin containers
   // individually
   //
   // Note that we only support one single Zhuyin
   // container in each complex ruby
-  void function( $rtc ) {
+  void function( $rtc: Element | null ) {
     if ( !$rtc )  return
 
     $ru = $
@@ -102,7 +95,7 @@ function renderComplexRuby( $ruby ) {
         var ret = createZhuyinRu( $rb[ i ], $rt )
 
         try {
-          $rb[ i ].parentNode.replaceChild( ret, $rb[ i ] )
+          $rb[ i ].parentNode!.replaceChild( ret, $rb[ i ] )
         } catch ( e ) {}
         return ret
       })
@@ -122,8 +115,8 @@ function renderComplexRuby( $ruby ) {
       .map(function( $rt, i ) {
         var rbspan = Number( $rt.getAttribute( 'rbspan' ) || 1 )
         var span = 0
-        var aRb = []
-        var $rb, ret
+        var aRb: Array<Element | undefined> = []
+        var $rb: Element | undefined
 
         if ( rbspan > maxspan )  rbspan = maxspan
 
@@ -139,24 +132,24 @@ function renderComplexRuby( $ruby ) {
 
         if ( rbspan < span ) {
           if ( aRb.length > 1 ) {
-            console.error( 'An impossible `rbspan` value detected.', ruby )
+            console.error( 'An impossible `rbspan` value detected.', $ruby )
             return
           }
-          aRb  = $.tag( 'rb', aRb[0] )
+          aRb  = $.tag( 'rb', aRb[0]! )
           $ru  = aRb.slice( rbspan ).concat( $ru )
           aRb  = aRb.slice( 0, rbspan )
           span = rbspan
         }
 
-        ret = createNormalRu( aRb, $rt, {
+        const ret = createNormalRu( aRb, $rt, {
           'class': clazz,
           span: span,
           order: order
         })
 
         try {
-          aRb[0].parentNode.replaceChild( ret, aRb.shift() )
-          aRb.map( $.remove )
+          aRb[0]!.parentNode!.replaceChild( ret, aRb.shift()! )
+          aRb.forEach((base) => $.remove(base!))
         } catch (e) {}
         return ret
       })
@@ -172,8 +165,8 @@ function renderComplexRuby( $ruby ) {
 // Create a new fake `<h-ruby>` element so the
 // style sheets will render it as a polyfill,
 // which also helps to avoid the UA style.
-function createCustomRuby( frag ) {
-  var $ruby = frag.firstChild
+function createCustomRuby( frag: DocumentFragment ) {
+  var $ruby = frag.firstElementChild!
   var hruby = $.create( 'h-ruby' )
 
   hruby.innerHTML = $ruby.innerHTML
@@ -182,8 +175,7 @@ function createCustomRuby( frag ) {
   return hruby
 }
 
-function simplifyRubyClass( elem ) {
-  if ( !elem instanceof Element )  return elem
+function simplifyRubyClass( elem: Element ) {
   var clazz = elem.classList
 
   if      ( clazz.contains( 'pinyin' ))        clazz.add( 'romanization' )
@@ -197,10 +189,9 @@ function simplifyRubyClass( elem ) {
  * Create and return a new `<h-ru>` element
  * according to the given contents
  */
-function createNormalRu( $rb, $rt, attr ) {
+function createNormalRu( $rb: Node | Array<Element | undefined>, rubyText: Element, attr: Record<string, unknown> = {} ) {
   var $ru = $.create( 'h-ru' )
-  var $rt = $.clone( $rt )
-  var attr = attr || {}
+  var $rt = $.clone( rubyText )
   attr.annotation = 'true'
 
   if ( Array.isArray( $rb )) {
@@ -221,12 +212,12 @@ function createNormalRu( $rb, $rt, attr ) {
  * Create and return a new `<h-ru>` element
  * in Zhuyin form
  */
-function createZhuyinRu( $rb, $rt ) {
-  var $rb = $.clone( $rb )
+function createZhuyinRu( rubyBase: Node, $rt: Element ) {
+  var $rb = $.clone( rubyBase )
 
   // Create an element to return
   var $ru = $.create( 'h-ru' )
-  $ru.setAttribute( 'zhuyin', true )
+  $ru.setAttribute( 'zhuyin', 'true' )
 
   // - <h-ru zhuyin>
   // -   <rb><rb/>
@@ -243,13 +234,13 @@ function createZhuyinRu( $rb, $rt ) {
 /**
  * Create a Zhuyin-form HTML string
  */
-function getZhuyinHTML( rt ) {
+function getZhuyinHTML( rt: string | Element ) {
   // #### Explanation ####
   // * `zhuyin`: the entire phonetic annotation
   // * `yin`:    the plain pronunciation (w/out tone)
   // * `diao`:   the tone
   // * `len`:    the length of the plain pronunciation (`yin`)
-  var zhuyin = typeof rt === 'string' ? rt : rt.textContent
+  var zhuyin = typeof rt === 'string' ? rt : rt.textContent!
   var yin, diao, len
 
   yin  = zhuyin.replace( TYPESET.zhuyin.diao, '' )
@@ -264,39 +255,24 @@ function getZhuyinHTML( rt ) {
 /**
  * Normalize `ruby` elements
  */
-$.extend( Locale, {
+export function createRuby(supportsInterCharacterRuby: boolean) {
+  return {
+    renderRuby(context: ParentNode, target = 'ruby') {
+      const elements = $.qsa(target, context)
+      $.qsa('rtc', context).concat(elements).forEach(simplifyRubyClass)
 
-  // Address normalisation for both simple and complex
-  // rubies (interlinear annotations)
-  renderRuby: function( context, target ) {
-    var target   = target || 'ruby'
-    var $target  = $.qsa( target, context )
-
-    $.qsa( 'rtc', context )
-    .concat( $target ).map( simplifyRubyClass )
-
-    $target
-    .forEach(function( $ruby ) {
-      var clazz = $ruby.classList
-      var $new
-
-      if      ( clazz.contains( 'complex' ))  $new = renderComplexRuby( $ruby )
-      else if ( clazz.contains( 'zhuyin' ))   $new = SUPPORT_IC ? renderInterCharRuby( $ruby ) : renderSimpleRuby( $ruby )
-
-      // Finally, replace it
-      if ( $new )  $ruby.parentNode.replaceChild( $new, $ruby )
-    })
-  },
-
-  simplifyRubyClass:   simplifyRubyClass,
-  getZhuyinHTML:       getZhuyinHTML,
-  renderComplexRuby:   renderComplexRuby,
-  renderSimpleRuby:    renderSimpleRuby,
-  renderInterCharRuby: renderInterCharRuby
-
-  // ### TODO list ###
-  //
-  // * Debug mode
-  // * Better error-tolerance
-})
-})
+      for (const ruby of elements) {
+        const classes = ruby.classList
+        if (classes.contains('complex')) ruby.replaceWith(renderComplexRuby(ruby))
+        else if (classes.contains('zhuyin')) {
+          ruby.replaceWith(supportsInterCharacterRuby ? renderInterCharRuby(ruby) : renderSimpleRuby(ruby))
+        }
+      }
+    },
+    simplifyRubyClass,
+    getZhuyinHTML,
+    renderComplexRuby,
+    renderSimpleRuby,
+    renderInterCharRuby
+  }
+}
