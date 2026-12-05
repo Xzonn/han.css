@@ -1,0 +1,64 @@
+name: Publish npm package
+
+on:
+  push:
+    branches: ["npm-package"]
+    tags: ["npm-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        run: |
+          node -e "
+            const expected = 'npm-v' + require('./package.json').version;
+            if (process.env.GITHUB_REF_NAME !== expected) throw new Error('Expected tag ' + expected);
+          "
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+      - name: Pack npm package
+        run: |
+          mkdir -p artifacts
+          npm pack --pack-destination artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: han-css-npm
+          path: artifacts/*.tgz
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - run: npm install --global npm@11
+      - uses: actions/download-artifact@v8
+        with:
+          name: han-css-npm
+          path: artifacts
+      - run: npm publish ./artifacts/*.tgz --ignore-scripts --access public --provenance
